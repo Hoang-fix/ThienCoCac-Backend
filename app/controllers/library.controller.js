@@ -156,6 +156,16 @@ exports.getAllReaders = async (_req, res, next) => {
   }
 };
 
+exports.updateReader = async (req, res, next) => {
+  try {
+    const libraryService = new LibraryService(MongoDB.client);
+    const updated = await libraryService.updateReader(req.params.id, req.body);
+    return res.send(updated);
+  } catch (error) {
+    return next(new ApiError(400, error.message));
+  }
+};
+
 exports.deleteReader = async (req, res, next) => {
   try {
     await getService().deleteReader(req.params.id);

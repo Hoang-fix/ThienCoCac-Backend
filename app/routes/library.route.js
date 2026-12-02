@@ -20,7 +20,7 @@ router.route("/books/:id").get(ctrl.getBookById).put(ctrl.updateBook).delete(ctr
 
 // Độc giả (DOCGIA)
 router.route("/readers").get(ctrl.getAllReaders);
-router.route("/readers/:id").delete(ctrl.deleteReader);
+router.route("/readers/:id").put(ctrl.updateReader).delete(ctrl.deleteReader);
 
 router.route("/readers/:madocgia/quota").get(ctrl.getReaderQuota);
 

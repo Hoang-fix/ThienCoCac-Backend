@@ -413,6 +413,62 @@ class LibraryService {
     return enriched;
   }
 
+  async updateReader(id, payload) {
+    const filter = { _id: ObjectId.isValid(id) ? new ObjectId(id) : null };
+    const existing = await this.DocGia.findOne(filter);
+    if (!existing) throw new Error("Không tìm thấy Độc giả!");
+
+    const holot = (payload.HOLOT ?? existing.HOLOT ?? "").trim();
+    const ten = (payload.TEN ?? existing.TEN ?? "").trim();
+    const dienthoai = (payload.DIENTHOAI ?? existing.DIENTHOAI ?? "").trim();
+
+    if (!holot || !ten || !dienthoai) {
+      throw new Error("Họ lót, Tên và Số điện thoại không được để trống!");
+    }
+
+    // Kiểm tra trùng số điện thoại với các độc giả khác
+    const duplicatePhone = await this.DocGia.findOne({
+      DIENTHOAI: dienthoai,
+      _id: { $ne: existing._id },
+    });
+    if (duplicatePhone) {
+      throw new Error("Số điện thoại này đã được đăng ký cho độc giả khác!");
+    }
+
+    const updateData = {
+      HOLOT: holot,
+      TEN: ten,
+      NGAYSINH: payload.NGAYSINH ?? existing.NGAYSINH ?? "",
+      PHAI: payload.PHAI || existing.PHAI || "Nam",
+      DIACHI: (payload.DIACHI ?? existing.DIACHI ?? "").trim(),
+      DIENTHOAI: dienthoai,
+    };
+
+    // Chỉ đổi mật khẩu nếu Admin có nhập mật khẩu mới
+    if (payload.PASSWORD && payload.PASSWORD.trim() !== "") {
+      if (payload.PASSWORD.trim().length < 6) {
+        throw new Error("Mật khẩu mới phải có ít nhất 6 ký tự!");
+      }
+      updateData.PASSWORD = payload.PASSWORD.trim();
+    }
+
+    await this.DocGia.updateOne(filter, { $set: updateData });
+
+    // Đồng bộ họ tên mới sang các phiếu mượn/thuê liên quan
+    const oldFullName = `${existing.HOLOT || ""} ${existing.TEN || ""}`.trim();
+    const newFullName = `${holot} ${ten}`.trim();
+    if (newFullName !== oldFullName) {
+      await this.TheoDoiMuonSach.updateMany(
+        { MADOCGIA: existing.MADOCGIA },
+        { $set: { TEN_DOCGIA: newFullName } }
+      );
+    }
+
+    return await this.DocGia.findOne(filter);
+  }
+
+  
+
   async deleteReader(id) {
     const filter = { _id: ObjectId.isValid(id) ? new ObjectId(id) : null };
     const reader = await this.DocGia.findOne(filter);
